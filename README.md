@@ -50,20 +50,18 @@ npm run e2e -- offline            # only the tests with that word in the name
 
 Fill in `owner` and `contactEmail` in `src/brand.ts`. A Contact page then appears in Settings, and the privacy policy points to it. Rebuild afterwards.
 
-## Publish on GitHub Pages
+## Publish an update
 
-1. The repository is private. GitHub Pages on a free account needs a public one, so open Settings, scroll to "Danger Zone" and change the visibility to public. This makes the source visible to everyone.
-2. In this folder, build the site and send it to the `gh-pages` branch:
+The game is live at https://safwaanab.github.io/yalla-imposter/. GitHub Pages serves whatever is on the `gh-pages` branch.
 
-   ```
-   npm run build
-   npx gh-pages -d dist
-   ```
+After changing and committing the files on `main`, run:
 
-3. On GitHub, open Settings, then Pages. Choose "Deploy from a branch", the `gh-pages` branch and the root folder, then Save.
-4. After a minute or two the game is at https://safwaanab.github.io/yalla-imposter/.
+```
+npm run build
+npx gh-pages -d dist
+```
 
-To update it, change the files, commit, then run `npm run build` and `npx gh-pages -d dist` again. Phones that have the game pick up the new version the next time they open it online.
+The site changes a minute or two later. Phones that already have the game pick up the new version the next time they open it online.
 
 ## Licences
 
