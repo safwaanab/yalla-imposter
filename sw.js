@@ -1,6 +1,6 @@
 // Offline worker. The version and file list are filled in by vite.config.ts at build time.
-const CACHE = 'yalla-imposter-d6ae9618f282';
-const FILES = ["./","./manifest.webmanifest","./assets/index-Da5Hn8am.js","./assets/baloo-bhaijaan-2-arabic-wght-normal-C1mlNCuT.woff2","./assets/baloo-bhaijaan-2-extra-wght-normal-C7nSXFpD.woff2","./assets/baloo-bhaijaan-2-latin-wght-normal-CxTr6gmt.woff2","./assets/index-BWKmIiO9.css","./icons/apple-touch-icon.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./icons/icon.svg"];
+const CACHE = 'yalla-imposter-50ebc97dec49';
+const FILES = ["./","./manifest.webmanifest","./assets/index-Dqeqhal7.js","./assets/baloo-bhaijaan-2-arabic-wght-normal-C1mlNCuT.woff2","./assets/baloo-bhaijaan-2-extra-wght-normal-C7nSXFpD.woff2","./assets/baloo-bhaijaan-2-latin-wght-normal-CxTr6gmt.woff2","./assets/index-l9q0CLmZ.css","./icons/apple-touch-icon.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./icons/icon.svg"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
