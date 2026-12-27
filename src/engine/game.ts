@@ -59,7 +59,7 @@ export type Action =
   | { t: 'start'; now: number } | { t: 'turn'; turn: number } | { t: 'endClues' } | { t: 'moreClues' }
   | { t: 'pause'; now: number } | { t: 'resume'; now: number } | { t: 'addTime'; now: number; ms: number }
   | { t: 'vote' } | { t: 'accuse'; ids: string[] } | { t: 'cast'; seat: number; target: string }
-  | { t: 'runoff' } | { t: 'decide'; ids: string[] } | { t: 'reveal' } | { t: 'guess'; right: boolean };
+  | { t: 'runoff' } | { t: 'decide'; ids: string[] } | { t: 'reveal' } | { t: 'carryOn'; now: number } | { t: 'guess'; right: boolean };
 
 /** Applies one action. Anything that does not belong to the current phase returns the match unchanged. */
 export function act(m: Match, a: Action): Match {
@@ -96,6 +96,11 @@ export function act(m: Match, a: Action): Match {
     case 'reveal':
       if (!is('verdict')) return m;
       return caught(r).length && r.rules.finalGuess && r.rules.mode !== 'undercover' ? to({ phase: 'guess' }) : finish(m, r, null);
+    // Somebody got away, so the group may play more clues with the same roles and vote again from scratch.
+    case 'carryOn':
+      if (!is('verdict') || caught(r).length === r.imposters.length) return m;
+      return to({ phase: 'clues', clueRound: r.clueRound + 1, turn: 0, timer: r.rules.timer ? { left: r.rules.timer * 1000, at: a.now } : null,
+        votes: {}, candidates: m.players.map(p => p.id), settled: [], tied: [], ballotNo: 1, history: [], accused: [] });
     case 'guess': return is('guess') ? finish(m, r, a.right ? 'right' : 'wrong') : m;
   }
 }

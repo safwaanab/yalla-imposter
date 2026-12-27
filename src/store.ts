@@ -97,18 +97,16 @@ export function nextRound(): boolean {
 }
 
 /* ---- ready-made set-ups ---- */
-export type PresetId = 'myn' | 'family';
+export type PresetId = 'family';
 export const PRESETS: { id: PresetId; name: string; blurb: string }[] = [
-  { id: 'myn', name: 'MYN Classroom', blurb: 'Hint Mode, 2 rounds, 3 minutes' },
-  { id: 'family', name: 'Family & Kinship', blurb: 'Revision for the kinship lesson' },
+  { id: 'family', name: 'Family & Kinship', blurb: 'Revision for the kinship lesson. Hint Mode, 2 rounds, 3 minutes' },
 ];
-export function applyPreset(id: PresetId) {
-  setting({
-    rules: { ...defaults().settings.rules, mode: 'hint', imposters: 1, rounds: 2, timer: 180, vote: 'quick', finalGuess: true },
-    cats: id === 'family' ? [FAMILY] : CATEGORIES.map(c => c.name), levels: id === 'family' ? ['easy', 'medium', 'hard'] : ['easy', 'medium'], avoidRepeats: true, sound: false, learn: true,
-  });
+export function applyPreset(_: PresetId) {
+  setting({ rules: { ...defaults().settings.rules, mode: 'hint' }, cats: [FAMILY], levels: ['easy', 'medium', 'hard'], avoidRepeats: true, sound: false, learn: true });
 }
+/** Switches a preset back off, which returns the game to its normal settings. */
+export function clearPreset() { const { rules, cats, levels, sound } = defaults().settings; setting({ rules, cats, levels, sound }); }
 export function activePreset(s: Settings): PresetId | null {
-  const r = s.rules; if (r.mode !== 'hint' || r.imposters !== 1 || r.rounds !== 2 || r.timer !== 180 || r.vote !== 'quick' || s.sound) return null;
-  return s.cats.length === 1 && s.cats[0] === FAMILY && s.levels.length === 3 ? 'family' : s.cats.length === CATEGORIES.length && s.levels.join() === 'easy,medium' ? 'myn' : null;
+  const r = s.rules;
+  return r.mode === 'hint' && r.imposters === 1 && r.rounds === 2 && r.timer === 180 && r.vote === 'quick' && !s.sound && s.cats.length === 1 && s.cats[0] === FAMILY && s.levels.length === 3 ? 'family' : null;
 }

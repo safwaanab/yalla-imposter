@@ -4,7 +4,7 @@ import { setPlayers } from '../engine/game';
 import { maxImposters, recommendedImposters } from '../engine/roles';
 import type { Mode, Player } from '../engine/types';
 import { back, go } from '../nav';
-import { activePreset, applyPreset, categories, getMatch, nextPlayerId, nextRound, playable, PRESETS, rule, set, setMatch, setting, shown, useStore } from '../store';
+import { activePreset, applyPreset, categories, clearPreset, getMatch, nextPlayerId, nextRound, playable, PRESETS, rule, set, setMatch, setting, shown, useStore } from '../store';
 import { Btn, CatArt, Icon, IconBtn, LevelPick, LineUp, Logo, Page, Seg, Stepper, Switch } from './bits';
 
 export const MODES: [Mode, string, string][] = [
@@ -50,7 +50,7 @@ export function Setup() {
   return <Page title={going ? 'Change settings' : 'Set up a game'} foot={<>
     {!pool.length && <p class="warn centre" role="alert">{chosen.length ? `No ${under ? 'word pairs' : 'words'} match. Add a category or a difficulty.` : 'Choose at least one category to play.'}</p>}
     <Btn class="wide" disabled={!pool.length} onClick={deal}>{going ? 'Start next round' : 'Start game'}</Btn></>}>
-    <div class="two presets" role="group" aria-label="Ready-made games">{PRESETS.map(p => <button type="button" class="preset" key={p.id} aria-pressed={preset === p.id} onClick={() => { applyPreset(p.id); setCustom(false); if (!going && !named) size(6); }}><b>{p.name}</b><small>{p.blurb}</small></button>)}</div>
+    <div class="presets" role="group" aria-label="Ready-made games">{PRESETS.map(p => <button type="button" class="preset" key={p.id} aria-pressed={preset === p.id} onClick={() => { if (preset === p.id) clearPreset(); else applyPreset(p.id); setCustom(false); if (!going && !named) size(6); }}><b>{p.name}</b><small>{p.blurb}</small></button>)}</div>
     <section class="block"><Stepper big label="Players" value={n} min={3} max={20} set={size} />
       <button type="button" class="row-link" onClick={() => go('names')}><Icon n="people" /><span>{named ? names.join(', ') : 'Add names (optional)'}</span><Icon n="next" s={20} /></button></section>
     <Seg label="Game mode" options={MODES.map(m => [m[0], m[1]])} value={r.mode} onPick={mode => rule({ mode })} hint={MODES.find(m => m[0] === r.mode)![2]} />
@@ -103,7 +103,7 @@ export function Cats() {
 const STEPS: [string, string, string][] = [
   ['eye', 'Look at your card', 'Pass the phone round. Everyone sees the same secret word, except the imposter.'],
   ['people', 'Give one clue each', 'One word only. Do not say, spell or translate the secret word, and do not copy a clue.'],
-  ['search', 'Find the imposter', 'Talk it through, then vote for the player whose clues did not quite fit.'],
+  ['search', 'Find the imposter', 'Talk it through, then vote for the player whose clues did not quite fit. If you are wrong, carry on with more clues or reveal the imposter.'],
   ['q', 'One last chance', 'If the imposter is caught, they can still win by guessing the secret word.'],
 ];
 export const How = () => <Page title="How to play" foot={<Btn class="wide" onClick={deal}>Quick play</Btn>}>

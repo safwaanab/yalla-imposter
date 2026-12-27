@@ -168,9 +168,11 @@ function Tie({ m, r, menu }: P) {
 }
 
 function Verdict({ m, r, menu }: P) {
-  const reduced = useStore().settings.reduced, [step, setStep] = useState<'wait' | 'drum' | 'shown'>('wait'), names = r.accused.map(i => nameOf(m, i)), hit = caught(r), under = r.rules.mode === 'undercover', guess = hit.length > 0 && r.rules.finalGuess && !under;
+  const reduced = useStore().settings.reduced, [step, setStep] = useState<'wait' | 'drum' | 'shown'>('wait'), names = r.accused.map(i => nameOf(m, i)), hit = caught(r), under = r.rules.mode === 'undercover', guess = hit.length > 0 && r.rules.finalGuess && !under, away = r.imposters.length - hit.length;
   const go_ = () => { setStep('drum'); play('knock'); setTimeout(() => { setStep('shown'); play('reveal'); buzz(60); }, reduced ? 300 : 1100); }, ok = useSettled('v' + step, 700);
-  return <Frame cls={`verdict ${step}`} menu={menu} strip={<b>The group accuses</b>} acts={step === 'shown' ? <Btn class="wide wait" disabled={!ok} onClick={() => dispatch({ t: 'reveal' })}>{guess ? 'One last chance' : 'See the result'}</Btn> : <Btn kind="gold" class="wide" disabled={step === 'drum'} onClick={go_}>{step === 'drum' ? 'And the answer is…' : 'Reveal the truth'}</Btn>}>
+  return <Frame cls={`verdict ${step}`} menu={menu} strip={<b>The group accuses</b>} acts={step === 'shown' && away ? <>
+      <Btn class="wide wait" disabled={!ok} onClick={() => dispatch({ t: 'carryOn', now: Date.now() })}>Carry on playing</Btn>
+      <Btn kind="quiet" class="full wait" disabled={!ok} onClick={() => dispatch({ t: 'reveal' })}>{under ? 'Reveal the different word' : away > 1 ? 'Reveal the imposters' : hit.length ? 'Reveal the other imposter' : 'Reveal the imposter'}</Btn></> : step === 'shown' ? <Btn class="wide wait" disabled={!ok} onClick={() => dispatch({ t: 'reveal' })}>{guess ? 'One last chance' : 'See the result'}</Btn> : <Btn kind="gold" class="wide" disabled={step === 'drum'} onClick={go_}>{step === 'drum' ? 'And the answer is…' : 'Reveal the truth'}</Btn>}>
     <div class={`accused k${Math.min(names.length, 4)}`} aria-live="polite">{r.accused.map(id => { const yes = r.imposters.includes(id), open = step === 'shown'; return <div key={id} class={`who ${open ? (yes ? 'yes' : 'not') : ''}`}>
       <Suspect mood={open ? (yes ? 'sly' : 'plain') : 'shut'} look={open && yes ? [-0.6, -0.9] : [0, 0]} body={open ? (yes ? '#FFD447' : '#53B8FF') : '#16C79A'} edge={open ? (yes ? '#C79A12' : '#2480C4') : '#0B8A6A'} />
       <div><h1>{nameOf(m, id)}</h1><p>{!open ? '\u00a0' : yes ? (under ? 'had the different word!' : r.imposters.length > 1 ? 'is an imposter!' : 'is the imposter!') : under ? 'had the same word as most players.' : 'is not the imposter.'}</p></div></div>; })}</div>
