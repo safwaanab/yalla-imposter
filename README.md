@@ -52,22 +52,18 @@ Fill in `owner` and `contactEmail` in `src/brand.ts`. A Contact page then appear
 
 ## Publish on GitHub Pages
 
-1. On GitHub, create an empty public repository called `yalla-imposter`.
-2. In this folder, run these commands with your own username:
+1. The repository is private. GitHub Pages on a free account needs a public one, so open Settings, scroll to "Danger Zone" and change the visibility to public. This makes the source visible to everyone.
+2. In this folder, build the site and send it to the `gh-pages` branch:
 
    ```
-   git remote add origin https://github.com/YOUR-USERNAME/yalla-imposter.git
-   git push -u origin main
    npm run build
    npx gh-pages -d dist
    ```
 
 3. On GitHub, open Settings, then Pages. Choose "Deploy from a branch", the `gh-pages` branch and the root folder, then Save.
-4. After a minute or two the game is at `https://YOUR-USERNAME.github.io/yalla-imposter/`.
+4. After a minute or two the game is at https://safwaanab.github.io/yalla-imposter/.
 
 To update it, change the files, commit, then run `npm run build` and `npx gh-pages -d dist` again. Phones that have the game pick up the new version the next time they open it online.
-
-GitHub Pages on a free account needs a public repository, so the source will be visible too.
 
 ## Licences
 
