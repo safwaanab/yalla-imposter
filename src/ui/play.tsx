@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { buzz, keepAwake, play } from '../device';
-import { cardFor, caught, isPrivate, nameOf, need, speaker, timeLeft, type Card } from '../engine/game';
+import { canCarryOn, cardFor, caught, isPrivate, nameOf, need, speaker, timeLeft, type Card } from '../engine/game';
 import type { Match, Round } from '../engine/types';
 import { go, guard } from '../nav';
 import { dispatch, getMatch, setMatch, setting, shown, useStore } from '../store';
@@ -144,36 +144,39 @@ function Discuss({ m, r, menu }: P) {
     <button type="button" class="prompt" onClick={() => setI((i + 1) % PROMPTS.length)}><span aria-live="polite">{PROMPTS[i]}</span><small>Tap for another question</small></button></Frame>;
 }
 
-const Pick = ({ m, ids, chosen, set, max }: { m: Match; ids: string[]; chosen: string[]; set: (v: string[]) => void; max: number }) =>
-  <div class={`pick n${ids.length > 12 ? 'many' : ids.length > 8 ? 'some' : 'few'}`} role="group" aria-label="Players">{ids.map(id => { const on = chosen.includes(id); return <button type="button" key={id} aria-pressed={on} onClick={() => { play('tap'); set(on ? chosen.filter(x => x !== id) : max === 1 ? [id] : chosen.length < max ? [...chosen, id] : [...chosen.slice(1), id]); }}><span>{nameOf(m, id)}</span></button>; })}</div>;
+/** The players to choose from. Names already ruled out stay in place, crossed out, so nobody wonders where they went. */
+const Pick = ({ m, ids, chosen, set, max }: { m: Match; ids: string[]; chosen: string[]; set: (v: string[]) => void; max: number }) => {
+  const { out, known, rules } = m.round!, why = (id: string) => (out.includes(id) ? (rules.mode === 'undercover' ? 'not the different word' : 'not the imposter') : known.includes(id) ? 'already caught' : '');
+  return <div class={`pick n${ids.length > 12 ? 'many' : ids.length > 8 ? 'some' : 'few'}`} role="group" aria-label="Players">{ids.map(id => { const on = chosen.includes(id), no = why(id); return <button type="button" key={id} class={out.includes(id) ? 'out' : no ? 'known' : ''} disabled={!!no} aria-label={no ? `${nameOf(m, id)}, ${no}` : undefined} aria-pressed={no ? undefined : on} onClick={() => { play('tap'); set(on ? chosen.filter(x => x !== id) : max === 1 ? [id] : chosen.length < max ? [...chosen, id] : [...chosen.slice(1), id]); }}><span>{nameOf(m, id)}</span>{known.includes(id) && <small>Caught</small>}</button>; })}</div>;
+};
 
 function Vote({ m, r, menu }: P) {
-  const n = r.imposters.length, [ids, set] = useState<string[]>([]);
+  const n = need(r), [ids, set] = useState<string[]>([]);
   return <Frame cls="vote" menu={menu} strip={<b>Quick vote</b>} acts={<Btn kind="gold" class="wide" disabled={ids.length !== n} onClick={() => dispatch({ t: 'accuse', ids })}>{ids.length === n ? `Accuse ${list(ids.map(i => nameOf(m, i)))}` : n > 1 ? `Pick ${n - ids.length} more` : 'Pick a player'}</Btn>}>
     <h1>Three, two, one, point!</h1><p>{n > 1 ? `Tap the ${n} players with the most fingers on them. You must catch all ${n} to win.` : 'Tap the player with the most fingers on them.'}</p>
     <Pick m={m} ids={m.players.map(p => p.id)} chosen={ids} set={set} max={n} /></Frame>;
 }
 function Ballot({ m, r, menu }: P) {
-  const me = m.players[r.seat], [ids, set] = useState<string[]>([]), ok = useSettled('b' + r.seat + r.ballotNo), n = r.imposters.length;
+  const me = m.players[r.seat], [ids, set] = useState<string[]>([]), ok = useSettled('b' + r.seat + r.ballotNo), n = need(r);
   return <Frame cls="vote" menu={menu} strip={<Progress at={r.seat} of={m.players.length} />} acts={<Btn class="wide" disabled={!ids.length || !ok} onClick={() => dispatch({ t: 'cast', seat: r.seat, target: ids[0] })}>{ids.length ? 'Lock in my vote' : 'Choose one player'}</Btn>}>
     <h1>{me.name}, who do you suspect?</h1><p>{r.ballotNo > 1 ? 'Runoff: choose between the tied players.' : n > 1 ? `Vote for one player. The ${n} with the most votes are accused, and you must catch all ${n} to win.` : 'Your vote is secret.'}</p>
-    <Pick m={m} ids={r.candidates.filter(id => id !== me.id)} chosen={ids} set={set} max={1} /></Frame>;
+    <Pick m={m} ids={(r.ballotNo > 1 ? r.candidates : m.players.map(p => p.id)).filter(id => id !== me.id)} chosen={ids} set={set} max={1} /></Frame>;
 }
 function Tie({ m, r, menu }: P) {
-  const [choose, setChoose] = useState(false), [ids, set] = useState<string[]>([]), k = need(r), names = list(r.tied.map(i => nameOf(m, i)));
+  const [choose, setChoose] = useState(false), [ids, set] = useState<string[]>([]), k = need(r), names = list(r.tied.map(i => nameOf(m, i))), sure = r.settled.filter(i => !r.known.includes(i));
   return <Frame cls="vote" menu={menu} strip={<b>Votes are in</b>} acts={choose ? <><Btn kind="gold" class="wide" disabled={ids.length !== k} onClick={() => dispatch({ t: 'decide', ids })}>{ids.length === k ? `Accuse ${list(ids.map(i => nameOf(m, i)))}` : `Pick ${k - ids.length}`}</Btn><Btn kind="link" onClick={() => setChoose(false)}>Go back</Btn></>
     : <><Btn class="wide" onClick={() => dispatch({ t: 'runoff' })}>Vote again</Btn><Btn kind="quiet" class="full" onClick={() => setChoose(true)}>Teacher decides</Btn></>}>
-    <h1>It’s a tie!</h1><p>{r.settled.length ? `${list(r.settled.map(i => nameOf(m, i)))} will be accused. ` : ''}{choose ? `Choose ${k} of the tied players.` : `${names} have the same number of votes.${r.settled.length || k > 1 ? ` ${k} more to choose.` : ''}`}</p>
+    <h1>It’s a tie!</h1><p>{sure.length ? `${list(sure.map(i => nameOf(m, i)))} will be accused. ` : ''}{choose ? `Choose ${k} of the tied players.` : `${names} have the same number of votes.${sure.length || k > 1 ? ` ${k} more to choose.` : ''}`}</p>
     {choose ? <Pick m={m} ids={r.tied} chosen={ids} set={set} max={k} /> : <div class="duel">{r.tied.slice(0, 4).map((id, i) => <Suspect key={id} look={[i % 2 ? -1 : 1, 0]} />)}</div>}</Frame>;
 }
 
 function Verdict({ m, r, menu }: P) {
-  const reduced = useStore().settings.reduced, [step, setStep] = useState<'wait' | 'drum' | 'shown'>('wait'), names = r.accused.map(i => nameOf(m, i)), hit = caught(r), under = r.rules.mode === 'undercover', guess = hit.length > 0 && r.rules.finalGuess && !under, away = r.imposters.length - hit.length;
+  const reduced = useStore().settings.reduced, [step, setStep] = useState<'wait' | 'drum' | 'shown'>('wait'), hit = caught(r), under = r.rules.mode === 'undercover', guess = hit.length > 0 && r.rules.finalGuess && !under, away = r.imposters.length - hit.length, more = canCarryOn(m), now = r.accused.filter(i => !r.known.includes(i));
   const go_ = () => { setStep('drum'); play('knock'); setTimeout(() => { setStep('shown'); play('reveal'); buzz(60); }, reduced ? 300 : 1100); }, ok = useSettled('v' + step, 700);
   return <Frame cls={`verdict ${step}`} menu={menu} strip={<b>The group accuses</b>} acts={step === 'shown' && away ? <>
-      <Btn class="wide wait" disabled={!ok} onClick={() => dispatch({ t: 'carryOn', now: Date.now() })}>Carry on playing</Btn>
-      <Btn kind="quiet" class="full wait" disabled={!ok} onClick={() => dispatch({ t: 'reveal' })}>{under ? 'Reveal the different word' : away > 1 ? 'Reveal the imposters' : hit.length ? 'Reveal the other imposter' : 'Reveal the imposter'}</Btn></> : step === 'shown' ? <Btn class="wide wait" disabled={!ok} onClick={() => dispatch({ t: 'reveal' })}>{guess ? 'One last chance' : 'See the result'}</Btn> : <Btn kind="gold" class="wide" disabled={step === 'drum'} onClick={go_}>{step === 'drum' ? 'And the answer is…' : 'Reveal the truth'}</Btn>}>
-    <div class={`accused k${Math.min(names.length, 4)}`} aria-live="polite">{r.accused.map(id => { const yes = r.imposters.includes(id), open = step === 'shown'; return <div key={id} class={`who ${open ? (yes ? 'yes' : 'not') : ''}`}>
+      {more && <Btn class="wide wait" disabled={!ok} onClick={() => dispatch({ t: 'carryOn', now: Date.now() })}>Carry on playing</Btn>}
+      <Btn kind={more ? 'quiet' : 'go'} class={more ? 'full wait' : 'wide wait'} disabled={!ok} onClick={() => dispatch({ t: 'reveal' })}>{under ? 'Reveal the different word' : away > 1 ? 'Reveal the imposters' : hit.length ? 'Reveal the other imposter' : 'Reveal the imposter'}</Btn></> : step === 'shown' ? <Btn class="wide wait" disabled={!ok} onClick={() => dispatch({ t: 'reveal' })}>{guess ? 'One last chance' : 'See the result'}</Btn> : <Btn kind="gold" class="wide" disabled={step === 'drum'} onClick={go_}>{step === 'drum' ? 'And the answer is…' : 'Reveal the truth'}</Btn>}>
+    <div class={`accused k${Math.min(now.length, 4)}`} aria-live="polite">{now.map(id => { const yes = r.imposters.includes(id), open = step === 'shown'; return <div key={id} class={`who ${open ? (yes ? 'yes' : 'not') : ''}`}>
       <Suspect mood={open ? (yes ? 'sly' : 'plain') : 'shut'} look={open && yes ? [-0.6, -0.9] : [0, 0]} body={open ? (yes ? '#FFD447' : '#53B8FF') : '#16C79A'} edge={open ? (yes ? '#C79A12' : '#2480C4') : '#0B8A6A'} />
       <div><h1>{nameOf(m, id)}</h1><p>{!open ? '\u00a0' : yes ? (under ? 'had the different word!' : r.imposters.length > 1 ? 'is an imposter!' : 'is the imposter!') : under ? 'had the same word as most players.' : 'is not the imposter.'}</p></div></div>; })}</div>
   </Frame>;

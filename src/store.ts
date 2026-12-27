@@ -34,7 +34,8 @@ function read(): Saved {
 }
 /** Names, roles and scores live in session storage only: a refresh keeps the game, closing the tab forgets it. */
 function readGame(): Match {
-  try { const m = JSON.parse(sessionStorage.getItem(GAME) ?? 'null'); if (m?.players?.length >= 3) return m; } catch { /* start fresh */ }
+  try { const m = JSON.parse(sessionStorage.getItem(GAME) ?? 'null'); // The lists are missing from a round begun on an older version.
+    if (m?.players?.length >= 3) return { ...m, round: m.round && { out: [], known: [], ...m.round } }; } catch { /* start fresh */ }
   return newMatch(players(6));
 }
 

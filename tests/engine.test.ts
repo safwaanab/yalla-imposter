@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { act, activeVotes, cardFor, newMatch, setPlayers, speaker, startRound, timeLeft } from '../src/engine/game';
+import { act, activeVotes, canCarryOn, cardFor, need, newMatch, setPlayers, speaker, startRound, timeLeft } from '../src/engine/game';
 import { maxImposters, pickImposters, recommendedImposters } from '../src/engine/roles';
 import { pickEntry, pool } from '../src/engine/words';
 import type { Match, Pair, Rules, Secret, Word } from '../src/engine/types';
@@ -101,6 +101,20 @@ describe('quick vote', () => {
     expect(m.board).toEqual({ group: 0, imposters: 0 });
     m = act(act(m, { t: 'vote' }), { t: 'accuse', ids: imp(m) }); m = act(act(m, { t: 'reveal' }), { t: 'guess', right: false }); expect(m.board).toEqual({ group: 1, imposters: 0 });
   });
+  test('a player who was voted out by mistake cannot be accused again, but still plays', () => {
+    let m = toVote(begin()); const wrong = civ(m)[0]; m = act(act(act(m, { t: 'accuse', ids: [wrong] }), { t: 'carryOn', now: 0 }), { t: 'vote' });
+    expect(m.round!.out).toEqual([wrong]); expect(act(m, { t: 'accuse', ids: [wrong] })).toBe(m); expect(m.players.length).toBe(6);
+    expect(startRound(m, rules(), SECRET, false, seeded()).round!.out).toEqual([]);
+  });
+  test('a caught imposter stays caught, so only the others are left to find', () => {
+    let m = toVote(begin(9, { imposters: 2 })); const [a, b] = imp(m), wrong = civ(m)[0]; m = act(act(act(m, { t: 'accuse', ids: [a, wrong] }), { t: 'carryOn', now: 0 }), { t: 'vote' });
+    expect(m.round).toMatchObject({ out: [wrong], known: [a], settled: [a] }); expect(need(m.round!)).toBe(1); m = act(m, { t: 'accuse', ids: [b] }); expect(m.round!.accused).toEqual([a, b]);
+    m = act(act(m, { t: 'reveal' }), { t: 'guess', right: false }); expect(m.round!.winner).toBe('group');
+  });
+  test('no carrying on when crossing names out would leave only the imposter', () => {
+    let m = toVote(begin(3)); const [x, y] = civ(m); m = act(act(act(m, { t: 'accuse', ids: [x] }), { t: 'carryOn', now: 0 }), { t: 'vote' }); m = act(m, { t: 'accuse', ids: [y] });
+    expect(canCarryOn(m)).toBe(false); expect(act(m, { t: 'carryOn', now: 0 })).toBe(m);
+  });
   test('no carrying on once every imposter is caught, but yes while one is still hidden', () => {
     const one = act(toVote(begin()), { t: 'accuse', ids: imp(toVote(begin())) }); expect(one.round!.phase).toBe('verdict'); expect(act(one, { t: 'carryOn', now: 0 })).toBe(one);
     let two = toVote(begin(9, { imposters: 2 })); two = act(two, { t: 'accuse', ids: [imp(two)[0], civ(two)[0]] }); expect(act(two, { t: 'carryOn', now: 0 }).round!.phase).toBe('clues');
@@ -133,8 +147,8 @@ describe('secret vote', () => {
   });
   test('carrying on starts the next secret vote clean, and only that vote scores', () => {
     let m = toVote(begin(5, S)); const [i] = imp(m), c = civ(m); m = ballot(m, m.players.map(p => p.id === c[0] ? c[1] : p.id === c[1] ? i : c[0])); expect(m.round!.accused).toEqual([c[0]]);
-    m = act(act(m, { t: 'carryOn', now: 0 }), { t: 'vote' }); expect(m.round).toMatchObject({ phase: 'ballotPass', seat: 0, ballotNo: 1, history: [], tied: [], settled: [] }); expect(m.round!.candidates.length).toBe(5);
-    m = ballot(m, m.players.map(p => p.id === c[0] ? c[2] : p.id === c[2] ? c[0] : p.id === c[1] ? c[0] : c[0])); m = act(m, { t: 'reveal' }); expect(m.scores[c[1]]).toBe(0); expect(m.scores[i]).toBe(2);
+    m = act(act(m, { t: 'carryOn', now: 0 }), { t: 'vote' }); expect(m.round).toMatchObject({ phase: 'ballotPass', seat: 0, ballotNo: 1, history: [], tied: [], settled: [] }); expect(m.round!.candidates).not.toContain(c[0]); expect(m.round!.candidates.length).toBe(4);
+    m = ballot(m, m.players.map(p => p.id === c[1] ? c[2] : c[1])); m = act(m, { t: 'reveal' }); expect(m.scores[c[1]]).toBe(0); expect(m.scores[i]).toBe(2);
   });
   test('the teacher can settle a tie, but only between tied players', () => { let m = ballot(toVote(begin(4, S)), ['p2', 'p1', 'p1', 'p2']); expect(act(m, { t: 'decide', ids: ['p3'] })).toBe(m); m = act(m, { t: 'decide', ids: ['p2'] }); expect(m.round!.accused).toEqual(['p2']); });
   test('two imposters: a clear leader is accused and the second place is settled by runoff', () => {

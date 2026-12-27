@@ -25,7 +25,7 @@ export function Result({ m }: { m: Match }) {
       <section class="secret-out"><div class={under ? 'pairs' : ''}><p>{under ? 'Most players had' : 'The secret word was'}<b>{r.secret.word}</b>{r.secret.honour && <small>{r.secret.honour}</small>}</p>{under && <p>{names} had<b>{r.secret.other}</b></p>}</div>
         {!under && <p class="was"><span>{many ? 'The imposters were' : 'The imposter was'}</span> <strong>{names}</strong></p>}</section>
       <section class="panel votes"><h2>The vote</h2>{secret ? <ul>{m.players.filter(p => votes[p.id]).sort((a, b) => votes[b.id] - votes[a.id]).map(p => <li key={p.id}><span>{p.name}{r.imposters.includes(p.id) && <small>{under ? 'different word' : 'imposter'}</small>}</span><i style={{ width: `${(votes[p.id] / m.players.length) * 100}%` }} /><b>{votes[p.id]}</b></li>)}</ul> : <p>The group accused {list(r.accused.map(i => nameOf(m, i)))}.</p>}
-        {r.history.length > 1 && <p class="muted">Votes from the runoff.</p>}</section>
+        {r.ballotNo > 1 && <p class="muted">Votes from the runoff.</p>}</section>
       {s.learn && question && !skipped && <section class="talk"><h2>Talk about it</h2><p>{question}</p><button type="button" class="text" onClick={() => setSkipped(true)}>Skip</button></section>}
       {r.rules.scoring && <section class="panel scores"><h2>Scores</h2>
         <div class="versus"><p class={group ? 'plus' : ''}><b>{m.board.group}</b>Group</p><p class={group ? '' : 'plus'}><b>{m.board.imposters}</b>{under ? 'Undercover' : 'Imposters'}</p></div>

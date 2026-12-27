@@ -19,14 +19,14 @@ const live = () => { const r = getMatch().round; return !!r && r.phase !== 'resu
 export function deal() { if (nextRound()) go('game'); else go('setup'); }
 
 export function Home() {
-  const s = useStore(), r = s.settings.rules, n = s.match.players.length, on = live();
+  const s = useStore(), on = live();
   return <main class="home">
     <div class="home-top">{s.settings.teacher ? <Btn kind="quiet" class="small" icon="book" onClick={() => go('teacher')}>Teacher tools</Btn> : <span />}<IconBtn n="gear" label="Settings" onClick={() => go('settings')} /></div>
     <div class="hero"><h1 aria-label={brand.name}><Logo /></h1><LineUp /></div>
     <div class="home-go">
       {on && <Btn kind="gold" class="wide" icon="play" onClick={() => go('game')}>Carry on your game</Btn>}
-      <Btn class="play-btn" onClick={deal}>Quick play<small>{n} players, {MODES.find(m => m[0] === r.mode)![1]}{r.mode === 'hint' ? ' Mode' : ''}</small></Btn>
-      <div class="two"><Btn kind="quiet" onClick={() => go('setup')}>Set up a game</Btn><Btn kind="quiet" onClick={() => go('how')}>How to play</Btn></div>
+      <Btn class="play-btn" onClick={() => go('setup')}>Set up a game</Btn>
+      <Btn kind="quiet" class="full" onClick={() => go('how')}>How to play</Btn>
       {!s.noticeSeen ? <div class="notice" role="region" aria-label="Privacy notice"><p>Your settings and word lists are saved on this device only. No cookies, no tracking.</p><div><Btn kind="quiet" class="small" onClick={() => go('about:cookies')}>Read more</Btn><Btn class="small" onClick={() => set({ noticeSeen: true })}>Got it</Btn></div></div>
         : brand.credit && <p class="credit">{brand.credit}</p>}
     </div>
@@ -106,7 +106,7 @@ const STEPS: [string, string, string][] = [
   ['search', 'Find the imposter', 'Talk it through, then vote for the player whose clues did not quite fit. If you are wrong, carry on with more clues or reveal the imposter.'],
   ['q', 'One last chance', 'If the imposter is caught, they can still win by guessing the secret word.'],
 ];
-export const How = () => <Page title="How to play" foot={<Btn class="wide" onClick={deal}>Quick play</Btn>}>
+export const How = () => <Page title="How to play" foot={<Btn class="wide" onClick={() => go('setup')}>Set up a game</Btn>}>
   <ol class="steps">{STEPS.map(([i, t, d]) => <li key={t}><i><Icon n={i} s={28} /></i><p><b>{t}</b><br />{d}</p></li>)}</ol>
   <section class="example"><h2>A quick example</h2><p>The secret word is <b>Ramadan</b>. The clues are: hungry, moon, dates, night, food, taraweeh. Whose clue sounded like a guess?</p></section>
   <section class="modes"><h2>Three ways to play</h2>{MODES.map(m => <p key={m[0]}><b>{m[1]}{m[0] === 'hint' ? ' Mode' : ''}</b><br />{m[2]}{m[0] === 'undercover' && ' There is no last guess. Find the player with the different word to win.'}</p>)}</section>

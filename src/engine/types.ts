@@ -41,6 +41,8 @@ export interface Round {
   clueRound: number; turn: number; timer: Timer | null;
   /** Secret vote: votes in the current ballot, who may be voted for, who is already accused. */
   votes: Record<string, string>; candidates: string[]; settled: string[]; tied: string[]; ballotNo: number;
+  /** After carrying on: players voted out by mistake, and imposters already caught. */
+  out: string[]; known: string[];
   /** Every vote cast this round, one record per ballot. */
   history: Record<string, string>[];
   accused: string[]; guess: 'right' | 'wrong' | null; winner: 'group' | 'imposters' | null; gained: Record<string, number>;

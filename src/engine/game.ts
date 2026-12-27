@@ -22,7 +22,7 @@ export function startRound(m: Match, rules: Rules, secret: Secret, recycled: boo
   const round: Round = {
     no: m.played + 1, rules: { ...rules, imposters: count }, secret: swap ? { ...secret, word: secret.other!, other: secret.word } : secret,
     imposters, starter, phase: 'pass', seat: 0, viewed: false, clueRound: 1, turn: 0, timer: null,
-    votes: {}, candidates: ids, settled: [], tied: [], ballotNo: 1, history: [], accused: [], guess: null, winner: null, gained: {}, recycled,
+    votes: {}, candidates: ids, settled: [], tied: [], ballotNo: 1, out: [], known: [], history: [], accused: [], guess: null, winner: null, gained: {}, recycled,
   };
   const turns = { ...m.turns }; imposters.forEach(id => { turns[id] = (turns[id] ?? 0) + 1; });
   return { ...m, turns, last: imposters, starts: m.starts + 1, played: m.played + 1, round };
@@ -45,6 +45,11 @@ export function speaker(m: Match, ahead = 0): Player | undefined {
 }
 export const need = (r: Round) => r.imposters.length - r.settled.length;
 export const caught = (r: Round) => r.accused.filter(id => r.imposters.includes(id));
+/** After a wrong vote, whether there is still a real choice left once the wrong names are crossed out. */
+export function canCarryOn(m: Match): boolean {
+  const r = m.round!, left = m.players.length - new Set([...r.out, ...r.accused]).size;
+  return caught(r).length < r.imposters.length && left > r.imposters.length - caught(r).length;
+}
 export const timeLeft = (t: Timer, now: number) => Math.max(0, t.at === null ? t.left : t.left - (now - t.at));
 /** Votes per player in the latest ballot. */
 export function activeVotes(r: Round): Record<string, number> {
@@ -83,7 +88,7 @@ export function act(m: Match, a: Action): Match {
     case 'resume': return r.timer && r.timer.at === null && is('clues', 'discuss') ? to({ timer: { ...r.timer, at: a.now } }) : m;
     case 'addTime': return r.timer ? to({ timer: { left: timeLeft(r.timer, a.now) + a.ms, at: a.now } }) : m;
     case 'vote': return is('discuss', 'clues') ? to({ phase: r.rules.vote === 'quick' ? 'vote' : 'ballotPass', seat: 0, votes: {}, timer: null }) : m;
-    case 'accuse': return is('vote') && pickOk(a.ids, m.players.map(p => p.id), r.imposters.length) ? to({ phase: 'verdict', accused: a.ids }) : m;
+    case 'accuse': return is('vote') && pickOk(a.ids, r.candidates, need(r)) ? to({ phase: 'verdict', accused: [...r.settled, ...a.ids] }) : m;
     case 'cast': {
       const voter = m.players[r.seat];
       if (!is('ballot') || a.seat !== r.seat || a.target === voter.id || !r.candidates.includes(a.target)) return m;
@@ -96,11 +101,16 @@ export function act(m: Match, a: Action): Match {
     case 'reveal':
       if (!is('verdict')) return m;
       return caught(r).length && r.rules.finalGuess && r.rules.mode !== 'undercover' ? to({ phase: 'guess' }) : finish(m, r, null);
-    // Somebody got away, so the group may play more clues with the same roles and vote again from scratch.
-    case 'carryOn':
-      if (!is('verdict') || caught(r).length === r.imposters.length) return m;
+    // Somebody got away, so the group may play more clues with the same roles and vote again.
+    // Wrongly accused players keep playing but cannot be accused again. Votes for an imposter who was caught still count.
+    case 'carryOn': {
+      if (!is('verdict') || !canCarryOn(m)) return m;
+      const known = caught(r), out = [...r.out, ...r.accused.filter(id => !known.includes(id))];
+      const right = Object.fromEntries(r.history.flatMap(v => Object.entries(v)).filter(([, id]) => known.includes(id)));
       return to({ phase: 'clues', clueRound: r.clueRound + 1, turn: 0, timer: r.rules.timer ? { left: r.rules.timer * 1000, at: a.now } : null,
-        votes: {}, candidates: m.players.map(p => p.id), settled: [], tied: [], ballotNo: 1, history: [], accused: [] });
+        votes: {}, candidates: m.players.map(p => p.id).filter(id => !out.includes(id) && !known.includes(id)), settled: known, tied: [], ballotNo: 1,
+        out, known, history: Object.keys(right).length ? [right] : [], accused: [] });
+    }
     case 'guess': return is('guess') ? finish(m, r, a.right ? 'right' : 'wrong') : m;
   }
 }
